@@ -26,7 +26,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, rmdirSync, utimesSync } from 'node:fs'
 import { userInfo, tmpdir, homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { createHash } from 'node:crypto'
+import { scryptSync } from 'node:crypto'
 
 export const DEFAULT_BASE_URL = 'https://api.memorysync.io'
 
@@ -284,8 +284,20 @@ function cacheDir(env) {
   return env.MEMORYSYNC_CACHE_DIR || tmpdir()
 }
 
+const fingerprints = new Map()
+
+/**
+ * A short, stable name for a key's cache and spool files. scrypt, not a
+ * plain digest, because the name lands in a shared temp directory. API
+ * keys are random, so a light work factor is enough — this runs in every
+ * hook process.
+ */
 function keyFingerprint(base, key) {
-  return createHash('sha256').update(`${base}|${key}`).digest('hex').slice(0, 16)
+  const id = `${base}|${key}`
+  if (!fingerprints.has(id)) {
+    fingerprints.set(id, scryptSync(key, `memorysync-cache|${base}`, 8, { N: 4096 }).toString('hex'))
+  }
+  return fingerprints.get(id)
 }
 
 const TENANT_CACHE_PREFIX = 'memorysync-claude-tenant-'

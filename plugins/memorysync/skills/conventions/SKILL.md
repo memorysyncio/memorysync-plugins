@@ -6,7 +6,7 @@ description: Find or record team/project conventions discovered in this codebase
 # Conventions
 
 1. `search_memory` for an existing convention on this project before saving a new one.
-2. A convention that lives only in your reading of the code will not be captured by the hooks (they send the user's prompts, not your replies). Save it with `add_memory` as one self-contained statement that names the project and the rule. Example: "In memorysync-platform, public plugin repos commit as MemorySync <noreply@memorysync.io>; the private platform repo stays Rafay121."
+2. A convention that lives only in your reading of the code will not be captured by the hooks (they send the user's prompts, not your replies). Save it with `add_memory` as one self-contained statement that names the project and the rule. Example: "In acme-api, every route handler validates its request body with the shared zod schemas in src/schemas."
 3. If the user stated the convention in their prompt, do not save it again.
 4. When a convention in memory disagrees with the files, believe the files and offer `correct-memory`.
 

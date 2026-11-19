@@ -78,7 +78,11 @@ test('every docs-MCP tool and prompt the skill names exists in the route source'
   assert.ok(route.includes("name: 'implement_with_memorysync'"), 'route serves the prompt')
   assert.ok(skill.includes('docs-index'), 'skill names the index resource')
   assert.ok(route.includes("name: 'docs-index'"), 'route serves the index resource')
-  assert.ok(skill.includes('https://docs.memorysync.io/mcp'), 'server URL stated')
+  const urls = (skill.match(/https:\/\/[^\s"'`<>()[\]]+/g) ?? []).map((u) => new URL(u))
+  assert.ok(
+    urls.some((u) => u.host === 'docs.memorysync.io' && u.pathname === '/mcp'),
+    'server URL stated',
+  )
   assert.ok(skill.includes('the live docs win'), 'the authority rule is explicit')
 })
 
@@ -198,9 +202,9 @@ test('the marketplace carries both plugins and the wrapper is coherent', () => {
   )
   assert.equal(manifest.name, 'building-with-memorysync')
   assert.equal(manifest.version, builder.version, 'manifest and marketplace versions agree')
-  assert.match(
-    frontmatter(skill),
-    new RegExp(`^\\s+version:\\s*"${manifest.version.replace(/\./g, '\\.')}"$`, 'm'),
+  assert.equal(
+    frontmatter(skill).match(/^\s+version:\s*"([^"]*)"$/m)?.[1],
+    manifest.version,
     'the skill metadata carries the plugin version',
   )
 
