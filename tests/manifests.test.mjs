@@ -95,3 +95,37 @@ test('Cursor marketplace points at both plugins and keeps logo paths inside each
     assert.equal(entry.logo, 'assets/logo.png')
   }
 })
+
+test('the privacy skill says what the failed-command lookup sends', () => {
+  // scripts/lib.mjs failureContext searches /v1/memory/query with the failed
+  // command and the clipped text it printed (nothing is stored), unless
+  // MEMORYSYNC_FAILURE_RECALL=off.
+  const lib = readFileSync(join(pluginRoot, 'scripts', 'lib.mjs'), 'utf8')
+  assert.ok(lib.includes('prompt: `${failure.command}\\n${failure.error}`'), 'the lookup sends the command and its output')
+  const privacy = readFileSync(join(pluginRoot, 'skills', 'privacy', 'SKILL.md'), 'utf8')
+  const notSent = privacy.split('\n').find((line) => line.startsWith('What they do not send')) || ''
+  assert.doesNotMatch(notSent, /command output|secrets you did not type/, 'the never-sent list holds no exception')
+  assert.ok(privacy.includes('MEMORYSYNC_FAILURE_RECALL=off'), 'the way to turn the lookup off is named')
+})
+
+test("the MCP configs name the hooks' end user in X-End-User-ID where the client can expand it", async () => {
+  // With an API key the server acts for the end user in X-End-User-ID, the
+  // one the hooks send as user_id (scripts/lib.mjs resolveUserId).
+  const { resolveUserId } = await import('../plugins/memorysync/scripts/lib.mjs')
+  // Claude Code expands ${NAME:-default}; Cursor expands ${env:NAME}, empty when unset.
+  const claude = (value, env) => value.replace(/\$\{([A-Z_]+):-([^}]*)\}/g, (_, name, dflt) => env[name] || dflt)
+  const cursor = (value, env) => value.replace(/\$\{env:([A-Z_]+)\}/g, (_, name) => env[name] || '')
+  const claudeHeader = readJson(pluginRoot, '.mcp.json').mcpServers.memorysync.headers['X-End-User-ID']
+  const cursorHeader = readJson(pluginRoot, '.cursor-mcp.json').mcpServers.memorysync.headers['X-End-User-ID']
+  assert.ok(claudeHeader && cursorHeader, 'Claude Code and Cursor send X-End-User-ID')
+  const env = { MEMORYSYNC_USER_ID: 'dev-7' }
+  assert.equal(claude(claudeHeader, env), resolveUserId(env), 'Claude Code: same end user as the hooks')
+  assert.equal(cursor(cursorHeader, env), resolveUserId(env), 'Cursor: same end user as the hooks')
+  // Unset: a manifest cannot compute the hooks' OS-username fallback, so the
+  // header is empty and the server keeps acting for the key's creator.
+  assert.equal(claude(claudeHeader, {}), '')
+  assert.equal(cursor(cursorHeader, {}), '')
+  // Codex and Antigravity: their expansion cannot be verified here, so no header.
+  assert.ok(!JSON.stringify(readJson(pluginRoot, '.codex-mcp.json')).includes('X-End-User-ID'))
+  assert.ok(!JSON.stringify(readJson(root, 'antigravity', 'mcp_config.json')).includes('X-End-User-ID'))
+})

@@ -4,7 +4,8 @@
       "type": "http",
       "url": "https://mcp.memorysync.io/mcp",
       "headers": {
-        "X-API-Key": "${MEMORYSYNC_API_KEY:-}"
+        "X-API-Key": "${MEMORYSYNC_API_KEY:-}",
+        "X-End-User-ID": "${MEMORYSYNC_USER_ID:-}"
       }
     },
     "memorysync-docs": {

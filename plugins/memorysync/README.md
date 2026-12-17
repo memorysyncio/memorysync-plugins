@@ -43,12 +43,12 @@ Restart the session. Without an API key the MCP server falls back to an OAuth si
 | --- | --- | --- | --- | --- |
 | Session start | Recall injected before the first prompt | Recall injected as `additional_context` (`sessionStart`) | Recall injected before the first prompt | Recall injected before the first prompt |
 | Every prompt | Recall injected + prompt sent for fact extraction (detached, zero latency) | Prompt sent for fact extraction (`beforeSubmitPrompt`; always `{"continue": true}`) | Recall injected + prompt sent for fact extraction | Recall injected + prompt sent for fact extraction |
-| Tool failure | — | Failed tool output captured as a durable fact (`postToolUseFailure`) | — | — |
+| Failed shell command | Notes about the failure looked up and shown next to the error (`PostToolUseFailure`); nothing is stored | Same lookup (`postToolUseFailure`, and `postToolUse` when the command exits non-zero); nothing is stored | — | — |
 | Reply finishes | Nothing sent (replies are not stored) | Retry-spool flush (`stop`); empty JSON, never a follow-up | Nothing sent | Nothing sent |
 | Context compaction | Memory re-injected after compact | Retry-spool flush (`preCompact`) | Memory re-injected after compact | — (PostCompaction hook available; recall re-injects per prompt) |
 | Session end | — | Retry-spool flush (`sessionEnd`) | — | — |
 
-Every platform gets the same guarantee: **every hook exits 0 on every failure** — no key, network down, server errors, monthly quota exhausted. Cursor `beforeSubmitPrompt` always answers `{"continue": true}`; the other Cursor events (`sessionStart`, `stop`, `preCompact`, `sessionEnd`, `postToolUseFailure`) answer empty JSON or `additional_context` only. A memoryless turn, never a broken session.
+Every platform gets the same guarantee: **every hook exits 0 on every failure** — no key, network down, server errors, monthly quota exhausted. Cursor `beforeSubmitPrompt` always answers `{"continue": true}`; the other Cursor events (`sessionStart`, `stop`, `preCompact`, `sessionEnd`, `postToolUse`, `postToolUseFailure`) answer empty JSON or `additional_context` only. A memoryless turn, never a broken session.
 
 Each prompt carries a content-hash seed, so a retried or redelivered hook is recognised server-side and its facts are extracted once. Facts carry the platform's session key (`claude::`, `cursor::`, `codex::`, `devin::` + project) while your memories follow you across all of them.
 
@@ -82,7 +82,7 @@ Each prompt carries a content-hash seed, so a retried or redelivered hook is rec
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MEMORYSYNC_API_KEY` | — | Required for memory. Without it every hook is a silent no-op |
-| `MEMORYSYNC_USER_ID` | OS username | Who the memories belong to |
+| `MEMORYSYNC_USER_ID` | OS username | Who the memories belong to. The MCP tools (Claude Code, Cursor) send it as `X-End-User-ID` when it is set; unset, they act for the API key's creator, so set it to share one memory between hooks and tools |
 | `MEMORYSYNC_PROJECT` | git remote (normalized) or folder name | Project scope override |
 | `MEMORYSYNC_PROMPT_RECALL` | `on` | `off` disables per-prompt recall (session-start recall remains) |
 | `MEMORYSYNC_BASE_URL` | `https://api.memorysync.io` | Self-explanatory |

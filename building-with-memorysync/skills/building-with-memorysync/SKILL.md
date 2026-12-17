@@ -4,7 +4,7 @@ description: Guide for building, reviewing, evaluating, and troubleshooting appl
 license: MIT
 metadata:
   author: memorysync
-  version: "1.2.0"
+  version: "1.2.1"
   docs-mcp: "https://docs.memorysync.io/mcp"
 ---
 
@@ -64,8 +64,9 @@ can forget:
 - `X-End-User-ID` — REQUIRED scoping for every read and write on the
   dashboard-key surface. One value per human user of YOUR product. A read can
   never be widened by a missing filter, because the server scopes it.
-- `X-Project-ID` — optional: one org key serving several projects. Omit it for
-  single-project apps (the default project applies).
+- `X-Project-ID` — not needed with a key created for one project (the dashboard
+  creates these): that project applies. An org-wide key serving several
+  projects must send it, or the server answers 400 `PROJECT_ID_REQUIRED`.
 
 Decision rules:
 - **Per-user memory** (assistants, copilots, support): `X-End-User-ID` = your

@@ -36,7 +36,7 @@ export const DEFAULT_BASE_URL = 'https://api.memorysync.io'
  * version; tests/hooks.test.mjs fails when they disagree, so bump them
  * together.
  */
-export const PLUGIN_VERSION = '1.5.0'
+export const PLUGIN_VERSION = '1.6.0'
 export const USER_AGENT = `memorysync-claude-plugin/${PLUGIN_VERSION}`
 
 /**

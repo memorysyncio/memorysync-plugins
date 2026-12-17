@@ -178,6 +178,16 @@ test('the three scoping headers are taught by exact name', () => {
   assert.ok(skill.includes('{"memories": []}'), 'the silent read shape is shown')
 })
 
+test('X-Project-ID is taught as the server enforces it', () => {
+  // app/middleware/project_enforcement.py: a key made for one project fills
+  // that project in; an org-wide key without the header is refused with 400
+  // PROJECT_ID_REQUIRED. There is no default project to fall back on.
+  const enforcement = readFileSync(join(repoRoot, 'app', 'middleware', 'project_enforcement.py'), 'utf8')
+  assert.ok(enforcement.includes('"PROJECT_ID_REQUIRED"'), 'the server refuses an org-wide key without a project')
+  assert.doesNotMatch(skill, /default project applies/, 'no default project is promised')
+  assert.ok(skill.includes('`PROJECT_ID_REQUIRED`'), 'the 400 an org-wide key gets without the header is named')
+})
+
 // ── wrapper plugin coherence ──────────────────────────────────────────
 
 test('the plugin wrapper copy is byte-identical to the canonical skill', () => {

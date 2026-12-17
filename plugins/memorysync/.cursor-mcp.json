@@ -3,7 +3,8 @@
     "memorysync": {
       "url": "https://mcp.memorysync.io/mcp",
       "headers": {
-        "X-API-Key": "${env:MEMORYSYNC_API_KEY}"
+        "X-API-Key": "${env:MEMORYSYNC_API_KEY}",
+        "X-End-User-ID": "${env:MEMORYSYNC_USER_ID}"
       }
     },
     "memorysync-docs": {

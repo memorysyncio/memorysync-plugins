@@ -7,7 +7,9 @@ description: What MemorySync does and does not capture, how to keep secrets out,
 
 What the hooks send: every user prompt, to `/v1/memory/add_turn`. The server extracts durable facts (preferences, decisions, conventions) and stores those. Assistant replies are never sent. Filler ("ok", "thanks") yields nothing.
 
-What they do not send: file contents, command output, MCP results, secrets you did not type.
+What they do not send: file contents, MCP results, the output of commands that succeed.
+
+When a shell command fails (Claude Code, Cursor), the command and up to 1,500 characters of what it printed are sent as a search for notes about that failure; none of it is saved as a memory. `MEMORYSYNC_FAILURE_RECALL=off` turns that lookup off.
 
 Keep secrets out:
 

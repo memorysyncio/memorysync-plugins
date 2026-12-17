@@ -1,6 +1,6 @@
 {
   "name": "memorysync",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Persistent memory for Codex: hooks capture the durable facts in your prompts and inject recalled context per prompt, with the MemorySync MCP server for search, save, list, update and delete.",
   "author": { "name": "MemorySync", "url": "https://memorysync.io" },
   "homepage": "https://memorysync.io",

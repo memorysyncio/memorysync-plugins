@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "building-with-memorysync",
   "displayName": "MemorySync Docs",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Build and configure applications that use MemorySync. Bundles the building-with-memorysync skill (scope projects and end users, ingest, retrieve, evaluate) and the zero-auth MemorySync documentation MCP server the skill treats as ground truth.",
   "author": {
     "name": "MemorySync",
