@@ -3,15 +3,13 @@
 Two layers of verification exist for this plugin:
 
 1. **Automated (CI, no Claude account needed):** `node --test tests/hooks.test.mjs`
-   — 26 checks driving every hook script exactly as Claude Code runs them
+   — drives every hook script exactly as Claude Code runs them
    (same exec-form spawn, same documented stdin payloads) against a mock
    MemorySync that follows the production add_turn contract (user turns
    become extracted facts; nothing else is stored), plus
    `claude plugin validate --strict` on both manifests.
 2. **Model-visible (requires a logged-in Claude Code with usage):** the
-   script below. Verified inventory registration on Claude Code 2.1.197
-   (4 skills, 3 hooks, 2 MCP servers, ~206 always-on tokens); the model
-   round-trip needs an account with available usage.
+   script below.
 
 ## Model-visible run (one command per step)
 
@@ -21,8 +19,8 @@ Two layers of verification exist for this plugin:
 # 1. Start the seeded mock (prints its URL, stays up):
 node tests/live-mock.mjs      # note the printed http://127.0.0.1:PORT
 
-# 2. Install the plugin from this repo:
-claude plugin marketplace add <path-to>/sdk/agent-plugins
+# 2. Install the plugin from this folder:
+claude plugin marketplace add ./
 claude plugin install memorysync@memorysync
 
 # 3. In a NEW terminal, point the plugin at the mock and ask:

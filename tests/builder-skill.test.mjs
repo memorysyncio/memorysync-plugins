@@ -15,7 +15,7 @@
  */
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +24,12 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const repoRoot = join(root, '..', '..')
 const canonicalPath = join(root, 'skills', 'building-with-memorysync', 'SKILL.md')
 const skill = readFileSync(canonicalPath, 'utf8')
+
+// Some tests compare the skill with MemorySync's server code, which is not part
+// of the public plugin repository. They are skipped there.
+const needsServer = existsSync(join(repoRoot, 'app', 'main.py'))
+  ? {}
+  : { skip: 'needs the MemorySync server source' }
 
 function frontmatter(text) {
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)
@@ -65,7 +71,7 @@ test('references/ is deliberately empty — facts live in the docs MCP', async (
 
 // ── the docs-MCP contract pin ─────────────────────────────────────────
 
-test('every docs-MCP tool and prompt the skill names exists in the route source', () => {
+test('every docs-MCP tool and prompt the skill names exists in the route source', needsServer, () => {
   const route = readFileSync(
     join(repoRoot, 'dashboard', 'src', 'app', 'api', 'docs-mcp', 'route.ts'),
     'utf8',
@@ -88,7 +94,7 @@ test('every docs-MCP tool and prompt the skill names exists in the route source'
 
 // ── endpoint truth ────────────────────────────────────────────────────
 
-test('every REST endpoint the skill names exists in the codebase', () => {
+test('every REST endpoint the skill names exists in the codebase', needsServer, () => {
   const cliHttp = readFileSync(join(repoRoot, 'sdk', 'cli', 'src', 'http.mjs'), 'utf8')
   const evaluation = readFileSync(join(repoRoot, 'app', 'api', 'routes', 'evaluation.py'), 'utf8')
   const history = readFileSync(join(repoRoot, 'app', 'api', 'routes', 'v1', 'history.py'), 'utf8')
@@ -122,7 +128,7 @@ test('every REST endpoint the skill names exists in the codebase', () => {
   assert.match(skill, /Never call `DELETE \/memory\/user\/purge`/, 'and explicitly forbidden')
 })
 
-test('add_turn is taught as the facts-only contract the server implements', () => {
+test('add_turn is taught as the facts-only contract the server implements', needsServer, () => {
   const route = readFileSync(join(repoRoot, 'app', 'api', 'routes', 'v1', 'memory.py'), 'utf8')
   for (const token of ['already_exists', 'skipped_non_user_turn', 'skipped_low_value', 'request_id']) {
     assert.ok(route.includes(token), `the add_turn route answers ${token}`)
@@ -145,7 +151,7 @@ function skillAdapterUses(path) {
 
 // ── guide-slug truth ──────────────────────────────────────────────────
 
-test('every /guides/<slug> in the delegation table exists in the docs registry', () => {
+test('every /guides/<slug> in the delegation table exists in the docs registry', needsServer, () => {
   const content = readFileSync(
     join(repoRoot, 'dashboard', 'src', 'components', 'docs', 'first-tab-content.ts'),
     'utf8',
@@ -178,7 +184,7 @@ test('the three scoping headers are taught by exact name', () => {
   assert.ok(skill.includes('{"memories": []}'), 'the silent read shape is shown')
 })
 
-test('X-Project-ID is taught as the server enforces it', () => {
+test('X-Project-ID is taught as the server enforces it', needsServer, () => {
   // app/middleware/project_enforcement.py: a key made for one project fills
   // that project in; an org-wide key without the header is refused with 400
   // PROJECT_ID_REQUIRED. There is no default project to fall back on.
