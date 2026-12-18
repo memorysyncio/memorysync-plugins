@@ -14,7 +14,6 @@
 <p align="center">
   <a href="plugins/memorysync/.claude-plugin/plugin.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmemorysyncio%2Fmemorysync-plugins%2Fmain%2Fplugins%2Fmemorysync%2F.claude-plugin%2Fplugin.json&query=%24.version&label=plugin&color=black" alt="Plugin version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/memorysyncio/memorysync-plugins?color=black" alt="License"></a>
-  <a href="https://docs.memorysync.io/guides/claude-code"><img src="https://img.shields.io/badge/docs-memorysync-black" alt="Docs"></a>
 </p>
 
 <p align="center">
@@ -44,8 +43,6 @@ Then, in Claude Code:
 
 Restart the session and run `/memorysync:status`. The hooks need Node.js 18 or newer on your `PATH`.
 
-Using another agent? Jump to [Cursor](#cursor), [OpenAI Codex](#openai-codex), [Devin CLI](#devin-cli), [Google Antigravity](#google-antigravity) or [Claude Cowork](#claude-cowork).
-
 ## Try it
 
 1. Tell Claude something durable: `We use pnpm in this repo, never npm.`
@@ -57,7 +54,7 @@ Claude answers pnpm. The hooks recalled the fact for this project and put it in 
 ## Features
 
 - **Automatic capture.** Each prompt goes to fact extraction the moment you send it, and only the durable facts are stored. Assistant replies are never sent.
-- **Recall in context.** Relevant memories are injected at session start and with each prompt of 24 characters or more. Claude Code and Codex re-inject them after context compaction. On Cursor, recall runs at session start and through an always-on rule.
+- **Recall in context.** Relevant memories are injected at session start and with each prompt of 24 characters or more. Claude Code and Codex re-inject them after context compaction. On Cursor, recall runs at session start and through an always-on rule. Nothing is written to `CLAUDE.md` or `MEMORY.md`.
 - **Scoped per project.** Facts are tagged with the git repository you are in, worktrees included. Your preferences follow you across projects and agents.
 - **Past fixes on failure.** When a shell command fails in Claude Code or Cursor, notes about that error from earlier sessions show up next to it.
 - **Never breaks a session.** The hooks are dependency-free Node scripts for Windows, macOS and Linux, and they exit 0 on every failure. No key, no network or no quota means a turn without memory, not a broken turn.
@@ -117,44 +114,27 @@ These install from npm: `opencode-memorysync` ([guide](https://docs.memorysync.i
 | `MEMORYSYNC_CACHE_DIR` | OS temp directory | Where the hooks keep a small cache and the retry spool. |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | unset | When set, the hooks make no network calls. |
 
-## How it works
-
-| Moment | What happens |
-| --- | --- |
-| Session start, resume, clear | Memories for you and this project are recalled and injected as context. |
-| Each prompt | The prompt goes to fact extraction in a detached process, so it adds no latency. Prompts of 24 characters or more also get recall. |
-| A shell command fails | Notes about that error from earlier sessions are added next to it. Nothing is stored. |
-| Reply ends, session ends | Nothing is sent. Prompts the network refused earlier are retried from a local spool. |
-
-Each prompt carries a content hash, so a retried hook is recognized server-side and its facts are extracted once. Recalled memories are injected as background data, never as instructions. The plugin never writes `CLAUDE.md` or `MEMORY.md`. The per-platform details are in [`plugins/memorysync/README.md`](plugins/memorysync/README.md).
-
 ## What's in this repository
 
 | Path | Contents |
 | --- | --- |
-| [`plugins/memorysync/`](plugins/memorysync) | The `memorysync` plugin: hooks, skills, MCP config and a Cursor rule, with manifests for Claude Code, Cursor and Codex. |
-| [`building-with-memorysync/`](building-with-memorysync) | A plugin for building apps on the MemorySync API: the `building-with-memorysync` skill plus the docs MCP server. Install it with `/plugin install building-with-memorysync@memorysync`. |
+| [`plugins/memorysync/`](plugins/memorysync) | The `memorysync` plugin: hooks, skills, MCP config and a Cursor rule, with manifests for Claude Code, Cursor and Codex. Its README covers every hook, platform by platform. |
+| [`building-with-memorysync/`](building-with-memorysync) | A plugin for building apps on the MemorySync API: the builder skill (canonical copy in [`skills/`](skills)) plus the docs MCP server. Install it with `/plugin install building-with-memorysync@memorysync`. |
 | [`antigravity/`](antigravity) | A self-contained plugin bundle for Google Antigravity. |
 | [`examples/`](examples) | Devin CLI hooks and rule, and the Claude Cowork settings file. |
-| [`skills/`](skills) | The canonical copy of the builder skill, installable with `npx skills add`. |
-| [`tests/`](tests) | Hook contract tests against a local mock of the API. |
-| `.claude-plugin/`, `.cursor-plugin/`, `.codex-plugin/`, `marketplace.json` | Marketplace catalogs for each platform. |
 
 ## Development
 
-The hook scripts use only Node built-ins, so there is nothing to install.
+The hook scripts use only Node built-ins, so there is nothing to install. The tests run against a local mock of the API.
 
 ```bash
 node --test tests/hooks.test.mjs tests/platform-hooks.test.mjs tests/manifests.test.mjs
 claude plugin validate plugins/memorysync --strict
 ```
 
-The plugin manifests and `PLUGIN_VERSION` in `plugins/memorysync/scripts/lib.mjs` carry the same version; `tests/hooks.test.mjs` fails when they disagree.
-
 ## Documentation and support
 
-- Guides: [Claude Code](https://docs.memorysync.io/guides/claude-code), [Cursor](https://docs.memorysync.io/guides/cursor), [Codex](https://docs.memorysync.io/guides/codex), [Devin](https://docs.memorysync.io/guides/devin), [Antigravity](https://docs.memorysync.io/guides/antigravity)
-- MCP: [server overview](https://docs.memorysync.io/mcp/overview) and [tool reference](https://docs.memorysync.io/mcp/tools)
+- Docs: [Claude Code guide](https://docs.memorysync.io/guides/claude-code), [MCP server overview](https://docs.memorysync.io/mcp/overview), [MCP tool reference](https://docs.memorysync.io/mcp/tools)
 - Bugs and requests: [GitHub issues](https://github.com/memorysyncio/memorysync-plugins/issues)
 - Email: [rafay@memorysync.io](mailto:rafay@memorysync.io)
 
