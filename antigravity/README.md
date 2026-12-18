@@ -6,8 +6,7 @@ agents — AGY, the AGY IDE, and the AGY CLI — backed by
 memories at session start and per prompt and capture the durable facts in
 your prompts; the full MemorySync MCP tool set, four skills, and an
 always-on recall rule come along. Hooks are dependency-free **Node**
-scripts: Windows, macOS and Linux natively (Mem0's Antigravity hooks are
-bash-only).
+scripts and run natively on Windows, macOS and Linux.
 
 ## Install
 
