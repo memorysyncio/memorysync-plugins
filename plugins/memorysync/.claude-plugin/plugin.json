@@ -2,8 +2,8 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "memorysync",
   "displayName": "MemorySync",
-  "version": "1.6.0",
-  "description": "Automatic long-term memory for Claude Code and Claude Cowork: lifecycle hooks capture the durable facts in your prompts, recall relevant context per project and surface past fixes when a shell command fails — cross-platform (Windows, macOS, Linux) — plus the MemorySync MCP server and memory skills.",
+  "version": "1.7.0",
+  "description": "Claude remembers your projects, decisions and preferences from one session to the next. In Claude Code the facts in your prompts are saved as you work, and what matters comes back by itself, even an earlier fix when a command fails. In Cowork, Claude saves and recalls with the memory tools.",
   "author": {
     "name": "MemorySync",
     "url": "https://memorysync.io"
@@ -12,6 +12,13 @@
   "repository": "https://github.com/memorysyncio/memorysync-plugins",
   "license": "MIT",
   "icon": "assets/logo.png",
+  "documentationUrl": "https://docs.memorysync.io/guides/claude-code",
+  "supportUrl": "https://docs.memorysync.io/debugging/support",
+  "privacyPolicyUrl": "https://memorysync.io/legal/privacy",
+  "termsOfServiceUrl": "https://memorysync.io/legal/terms",
+  "network": {
+    "hosts": ["api.memorysync.io", "mcp.memorysync.io", "docs.memorysync.io"]
+  },
   "keywords": [
     "memory",
     "agent-memory",
@@ -20,5 +27,20 @@
     "context",
     "personalization",
     "memorysync"
-  ]
+  ],
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "Create one at https://app.memorysync.io. Leave this empty if MEMORYSYNC_API_KEY is set in your environment.",
+      "default": "",
+      "sensitive": true
+    },
+    "user_id": {
+      "type": "string",
+      "title": "User ID (optional)",
+      "description": "Whose memory to use. Empty means this computer's user name. Enter your MemorySync sign-in e-mail to use one memory on every computer and in every app.",
+      "default": ""
+    }
+  }
 }

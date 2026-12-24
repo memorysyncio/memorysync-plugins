@@ -1,23 +1,27 @@
 {
-  "id": "memorysync",
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "memorysync",
-  "version": "1.1.0",
-  "description": "Automatic long-term memory for Antigravity agents: lifecycle hooks recall relevant context at session start and per prompt and capture the durable facts in your prompts, backed by the MemorySync platform — cross-platform Node hooks (Windows, macOS, Linux), the full MemorySync MCP tool set, skills, and an always-on recall rule.",
+  "displayName": "MemorySync",
+  "version": "1.2.0",
+  "description": "Long-term memory for Antigravity. It recalls what matters when a task starts and with each prompt, and saves the lasting facts from your prompts.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "What do you remember about this project?",
+    "Remember that we use pnpm in every project.",
+    "Check whether MemorySync is connected."
+  ],
   "author": {
     "name": "MemorySync",
-    "email": "support@memorysync.io"
+    "url": "https://memorysync.io"
   },
-  "publisher": "memorysync",
-  "homepage": "https://memorysync.io",
+  "homepage": "https://memorysync.io/integrations/antigravity",
   "repository": "https://github.com/memorysyncio/memorysync-plugins",
   "license": "MIT",
   "keywords": [
     "memory",
-    "persistence",
+    "long-term-memory",
     "personalization",
-    "mcp",
     "semantic-search",
-    "long-term-memory"
-  ],
-  "contextFileName": "AGENTS.md"
+    "mcp"
+  ]
 }

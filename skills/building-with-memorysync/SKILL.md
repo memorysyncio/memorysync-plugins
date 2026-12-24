@@ -4,7 +4,7 @@ description: Guide for building, reviewing, evaluating, and troubleshooting appl
 license: MIT
 metadata:
   author: memorysync
-  version: "1.2.1"
+  version: "1.2.2"
   docs-mcp: "https://docs.memorysync.io/mcp"
 ---
 
@@ -138,8 +138,8 @@ Rules:
 
 ## 4. Evaluate — prove it works before anyone signs up
 
-MemorySync is the one platform where YOU (the coding agent) can provision a
-working key with no human in the loop:
+You (the coding agent) can create a working evaluation key yourself, without
+an account and without waiting for a person:
 
 1. **Mint**: `POST https://api.memorysync.io/evaluation/keys` — body optional
    (`{"agent_caller": "claude-code"}`). A `201` returns `api_key`,

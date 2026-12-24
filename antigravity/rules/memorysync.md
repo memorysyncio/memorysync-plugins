@@ -1,5 +1,6 @@
-# Activation: Always On
-# MemorySync long-term memory conventions — when to recall and save.
+---
+trigger: always_on
+---
 
 You have MemorySync long-term memory (the `memorysync` MCP tools). Fact capture from the user's prompts and recall injection run automatically through the plugin's hooks (your replies are not stored); the tools are yours to drive deliberately:
 

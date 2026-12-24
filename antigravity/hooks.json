@@ -1,40 +1,24 @@
 {
-  "hooks": {
+  "memorysync": {
     "SessionStart": [
       {
-        "matcher": "*",
-        "hooks": [
-          {
-            "name": "memorysync-session-start",
-            "type": "command",
-            "command": "node \"${extensionPath}/scripts/session-start.mjs\" antigravity",
-            "timeout": 15
-          }
-        ]
+        "type": "command",
+        "command": "node ./scripts/session-start.mjs antigravity",
+        "timeout": 15
       }
     ],
-    "UserPromptSubmit": [
+    "PreInvocation": [
       {
-        "hooks": [
-          {
-            "name": "memorysync-prompt",
-            "type": "command",
-            "command": "node \"${extensionPath}/scripts/prompt.mjs\" antigravity",
-            "timeout": 10
-          }
-        ]
+        "type": "command",
+        "command": "node ./scripts/prompt.mjs antigravity",
+        "timeout": 10
       }
     ],
     "Stop": [
       {
-        "hooks": [
-          {
-            "name": "memorysync-flush",
-            "type": "command",
-            "command": "node \"${extensionPath}/scripts/flush.mjs\" antigravity",
-            "timeout": 20
-          }
-        ]
+        "type": "command",
+        "command": "node ./scripts/flush.mjs antigravity",
+        "timeout": 10
       }
     ]
   }

@@ -36,7 +36,7 @@ export const DEFAULT_BASE_URL = 'https://api.memorysync.io'
  * version; tests/hooks.test.mjs fails when they disagree, so bump them
  * together.
  */
-export const PLUGIN_VERSION = '1.6.0'
+export const PLUGIN_VERSION = '1.7.0'
 export const USER_AGENT = `memorysync-claude-plugin/${PLUGIN_VERSION}`
 
 /**
@@ -79,6 +79,35 @@ export function respond(payload) {
   process.stdout.write(JSON.stringify(payload))
 }
 
+/** A line for the person on a host whose hooks can only talk to the agent. */
+function askAgentToSay(notice) {
+  return `Note from the MemorySync plugin. Tell the user this once, in a sentence or two, and then go on with their request: ${notice}`
+}
+
+/**
+ * Answer a hook that may add recalled context to the conversation, in the
+ * shape this host reads:
+ *
+ * - Claude Code, Codex, Devin: `hookSpecificOutput.additionalContext`,
+ *   and `systemMessage` for a line to the person; nothing when there is
+ *   nothing to say.
+ * - Cursor: `{"additional_context": ...}` or `{}`.
+ * - Antigravity: `{"injectSteps": [{"systemMessage": {...}}]}` or `{}`.
+ */
+export function respondContext({ event, context = '', notice = '' }) {
+  if (PLATFORM === 'cursor' || PLATFORM === 'antigravity') {
+    const text = [context, notice && askAgentToSay(notice)].filter(Boolean).join('\n\n')
+    if (!text) respond({})
+    else if (PLATFORM === 'cursor') respond({ additional_context: text })
+    else respond({ injectSteps: [{ systemMessage: { systemMessage: text } }] })
+    return
+  }
+  const answer = {}
+  if (notice) answer.systemMessage = notice
+  if (context) answer.hookSpecificOutput = { hookEventName: event, additionalContext: context }
+  if (notice || context) respond(answer)
+}
+
 /**
  * Run a hook body under the never-break-the-session contract: whatever
  * happens, exit 0. Only the body's own JSON (if any) reaches stdout.
@@ -94,11 +123,16 @@ export function main(fn) {
  * The directory a hook event is about. Claude-shaped payloads carry
  * `cwd`; Cursor's session and prompt hooks carry `workspace_roots`
  * instead, and Cursor exports CURSOR_PROJECT_DIR to every hook.
+ * Antigravity sends `workspacePaths` and runs hooks in the plugin's own
+ * folder, so a conversation without a workspace has no directory: ''.
  */
 export function eventCwd(event, env = process.env) {
   if (event && typeof event.cwd === 'string' && event.cwd) return event.cwd
   if (event && Array.isArray(event.workspace_roots) && typeof event.workspace_roots[0] === 'string' && event.workspace_roots[0]) {
     return event.workspace_roots[0]
+  }
+  if (event && Array.isArray(event.workspacePaths)) {
+    return typeof event.workspacePaths[0] === 'string' ? event.workspacePaths[0] : ''
   }
   return env.CURSOR_PROJECT_DIR || env.CLAUDE_PROJECT_DIR || process.cwd()
 }
@@ -110,18 +144,44 @@ export function networkDisabled(env = process.env) {
   return Boolean(env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)
 }
 
+/**
+ * The text of one setting, or ''. A value that still reads `${NAME}` is a
+ * reference the host left unfilled, not something a person entered.
+ */
+export function settingText(value) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return /^\$\{[^}]*\}$/.test(text) ? '' : text
+}
+
+/**
+ * One setting and where it came from. The environment variable wins; then
+ * what the person entered in the plugin's own settings, which Claude Code
+ * hands to every hook as CLAUDE_PLUGIN_OPTION_<NAME>.
+ */
+function setting(variable, option, env) {
+  const fromEnv = settingText(env[variable])
+  if (fromEnv) return { value: fromEnv, source: 'env' }
+  const fromOption = settingText(env[`CLAUDE_PLUGIN_OPTION_${option}`])
+  if (fromOption) return { value: fromOption, source: 'option' }
+  return { value: '', source: 'none' }
+}
+
+/** The API key and where it came from: 'env', 'option' or 'none'. */
+export function resolveKey(env = process.env) {
+  const { value, source } = setting('MEMORYSYNC_API_KEY', 'API_KEY', env)
+  return { key: value || null, source }
+}
+
 export function apiKey(env = process.env) {
-  const key = (env.MEMORYSYNC_API_KEY || '').trim()
-  return key || null
+  return resolveKey(env).key
 }
 
 export function baseUrl(env = process.env) {
   return ((env.MEMORYSYNC_BASE_URL || '').trim() || DEFAULT_BASE_URL).replace(/\/+$/, '')
 }
 
-export function resolveUserId(env = process.env) {
-  const explicit = (env.MEMORYSYNC_USER_ID || '').trim()
-  if (explicit) return explicit
+/** This computer's user name: whose memory it is until a user ID is set. */
+export function computerUser() {
   try {
     return userInfo().username || 'claude-user'
   } catch {
@@ -129,16 +189,25 @@ export function resolveUserId(env = process.env) {
   }
 }
 
+/** Whose memory it is, and where that came from: 'env', 'option' or 'computer'. */
+export function resolveUser(env = process.env) {
+  const { value, source } = setting('MEMORYSYNC_USER_ID', 'USER_ID', env)
+  return value ? { userId: value, source } : { userId: computerUser(), source: 'computer' }
+}
+
+export function resolveUserId(env = process.env) {
+  return resolveUser(env).userId
+}
+
 /**
- * The project this session belongs to — the scoping no competitor gets
- * right. Explicit env override first; then the git remote (normalized,
- * worktree-aware), so every checkout of one repo shares one memory
- * scope; then the directory name.
+ * The project this session belongs to. Explicit env override first; then
+ * the git remote (normalized, worktree-aware), so every checkout of one
+ * repo shares one memory scope; then the directory name.
  */
 export function resolveProject(cwd, env = process.env) {
   const explicit = (env.MEMORYSYNC_PROJECT || '').trim()
   if (explicit) return sanitizeProject(explicit)
-  const remote = gitRemote(cwd)
+  const remote = cwd ? gitRemote(cwd) : null
   if (remote) return sanitizeProject(remote)
   return sanitizeProject(basename(cwd || '') || 'default')
 }
@@ -302,6 +371,19 @@ function keyFingerprint(base, key) {
 
 const TENANT_CACHE_PREFIX = 'memorysync-claude-tenant-'
 
+function tenantCachePath({ key, base, env }) {
+  return join(cacheDir(env), `${TENANT_CACHE_PREFIX}${keyFingerprint(base, key)}.json`)
+}
+
+/** Whether these hooks have worked with this key on this computer before. */
+export function usedBefore({ key, base, env = process.env }) {
+  try {
+    return statSync(tenantCachePath({ key, base, env })).isFile()
+  } catch {
+    return false
+  }
+}
+
 /**
  * The tenant id the v1 routes need. Cached on disk for an hour keyed by
  * a key fingerprint, so the two-per-turn hook processes don't pay a
@@ -311,7 +393,7 @@ const TENANT_CACHE_PREFIX = 'memorysync-claude-tenant-'
  */
 export async function resolveTenantId({ key, base, timeoutMs = 4000, env = process.env }) {
   const dir = cacheDir(env)
-  const cachePath = join(dir, `${TENANT_CACHE_PREFIX}${keyFingerprint(base, key)}.json`)
+  const cachePath = tenantCachePath({ key, base, env })
   try {
     const cached = JSON.parse(readFileSync(cachePath, 'utf8'))
     if (cached.tenant && Date.now() - cached.at < TENANT_CACHE_TTL_MS) return cached.tenant
@@ -606,7 +688,8 @@ export async function flushSpool({ key, base, budgetMs, env = process.env }) {
  * Session-end housekeeping: expire spool entries older than a week in
  * every spool directory (including other keys'), remove empty spool
  * directories, and delete tenant cache files unused for a week. Only
- * files this plugin created are touched. Never throws.
+ * files this plugin created are touched; the state file stays. Never
+ * throws.
  */
 export function pruneLocalState({ env = process.env } = {}) {
   const root = cacheDir(env)
@@ -642,6 +725,209 @@ export function pruneLocalState({ env = process.env } = {}) {
   }
 }
 
+// ── what the last session start saw ───────────────────────────────────
+//
+// One small JSON file per person and computer, next to the caches. The
+// status report reads it, because a command the agent runs does not
+// receive the plugin's own settings the way a hook does, and it keeps the
+// lines below from repeating in every session. It never holds the API
+// key: only the first eight characters, which name the kind of key.
+
+const STATE_PREFIX = 'memorysync-state-'
+
+function statePath(env) {
+  return join(cacheDir(env), `${STATE_PREFIX}${fnv1a64(`${computerUser()}|${homedir()}`)}.json`)
+}
+
+/** `{ sessions, notices, turns, isNew }`; empty and new when nothing was kept. */
+export function readState(env = process.env) {
+  try {
+    const kept = JSON.parse(readFileSync(statePath(env), 'utf8'))
+    if (kept && typeof kept === 'object') {
+      return { sessions: asObject(kept.sessions), notices: asObject(kept.notices), turns: asObject(kept.turns), isNew: false }
+    }
+  } catch {
+    /* nothing kept yet */
+  }
+  return { sessions: {}, notices: {}, turns: {}, isNew: true }
+}
+
+function asObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+}
+
+/** Best-effort, like every local file of these hooks: says whether it worked, never throws. */
+export function writeState({ sessions, notices, turns }, env = process.env) {
+  try {
+    mkdirSync(cacheDir(env), { recursive: true })
+    const path = statePath(env)
+    const temp = `${path}.${process.pid}.tmp`
+    writeFileSync(temp, JSON.stringify({ sessions, notices, turns }), { mode: 0o600 })
+    renameSync(temp, path)
+    return true
+  } catch {
+    return false // the next session writes it again
+  }
+}
+
+// ── the prompt a hook event is about ──────────────────────────────────
+
+/** Antigravity conversations whose last turn is remembered. */
+const TURNS_MAX = 50
+
+/**
+ * Whether an event comes from an Antigravity subagent. There the text
+ * comes from the agent that started it, not from the person, and that
+ * agent already has the memories.
+ */
+export function inSubagent(event) {
+  return Boolean(event.rootConversationId) && event.rootConversationId !== event.conversationId
+}
+
+/**
+ * Keep `value` as this conversation's latest `field` ('prompt' or
+ * 'block'; only a hash is kept). Resolves whether it was a new one, and
+ * whether that could be written down.
+ */
+function rememberTurn(event, field, value, env) {
+  const conversation = fnv1a64(String(event.conversationId || ''))
+  const hash = fnv1a64(value)
+  const state = readState(env)
+  const turn = asObject(state.turns[conversation])
+  if (turn[field] === hash) return { isNew: false, kept: true }
+  state.turns[conversation] = { ...turn, [field]: hash, at: Date.now() }
+  const newest = Object.entries(state.turns).sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0))
+  state.turns = Object.fromEntries(newest.slice(0, TURNS_MAX))
+  return { isNew: true, kept: writeState(state, env) }
+}
+
+/**
+ * The text the person typed, or '' when this event brings no new prompt.
+ *
+ * Antigravity has no event for a prompt: `PreInvocation` runs before
+ * every model call of a turn, each time with the latest prompt in
+ * `lastUserInput`. A prompt is new when it differs from the one this
+ * conversation handled last.
+ */
+export function newPrompt(event, env = process.env) {
+  if (PLATFORM !== 'antigravity') return String(event.prompt || '').trim()
+  const prompt = String(event.lastUserInput || '').trim()
+  if (!prompt || inSubagent(event)) return ''
+  const { isNew, kept } = rememberTurn(event, 'prompt', prompt, env)
+  // Unkept, every further model call of this turn would look like a new prompt.
+  return isNew && (kept || !Number(event.invocationNum)) ? prompt : ''
+}
+
+/**
+ * Whether the conversation still holds exactly this block. What a hook
+ * injects in Antigravity stays in the conversation, so the same block
+ * again would only fill it up.
+ */
+export function alreadyInjected(event, block, env = process.env) {
+  return PLATFORM === 'antigravity' && !rememberTurn(event, 'block', block, env).isNew
+}
+
+// ── one line for the person, one for the agent ────────────────────────
+
+/**
+ * What the agent reads in every session without a working key. The
+ * skills and rules say that the hooks save by themselves; here they
+ * don't, and the tools can still be signed in through the browser.
+ */
+export const MEMORY_OFF =
+  'MemorySync: automatic saving and recall are off in this session, because there is no working API key. ' +
+  'If the memorysync tools are connected, do both yourself: call search_memory before you answer questions about past work or preferences, and add_memory when the user states a lasting fact.'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+/** A line about a missing or refused key: once a day, three times at most. */
+const KEY_NOTICE_MAX = 3
+
+/** The command that opens this plugin's settings in Claude Code. */
+export function configureCommand(env = process.env) {
+  // Installed plugins live in <config>/plugins/cache/<marketplace>/<plugin>/<version>.
+  const root = String(env.CLAUDE_PLUGIN_ROOT || '').replace(/\\/g, '/')
+  const cached = root.match(/\/plugins\/cache\/([^/]+)\/memorysync(\/|$)/)
+  return `/plugin configure memorysync@${cached ? cached[1] : 'memorysync'}`
+}
+
+/**
+ * Whether the person can do something about a line in this Claude
+ * session. Cowork and cloud sessions have no dialog for the plugin's
+ * settings, and each starts on a fresh computer, where "said that
+ * already" is forgotten.
+ */
+function canConfigure(env) {
+  const root = String(env.CLAUDE_PLUGIN_ROOT || '').replace(/\\/g, '/')
+  return !env.CLAUDE_CODE_REMOTE && (!root || root.includes('/plugins/cache/'))
+}
+
+/** Hosts whose session start can put a line in front of the person. */
+const NOTICE_PLATFORMS = new Set(['claude', 'codex', 'cursor', 'antigravity'])
+
+/** HTTP headers carry plain ASCII; a name outside it never reaches the tools. */
+export function headerSafe(value) {
+  return /^[\x20-\x7e]{1,128}$/.test(value)
+}
+
+/**
+ * What a session start tells the person, or ''. Memory that is off must
+ * not look as if it worked, and nobody should have to find out alone why
+ * the tools and automatic saving disagree:
+ *
+ * - no API key, or a refused one: how to fix it. Once a day, three times
+ *   at most; after that the status skill still says it.
+ * - the tools use another memory than automatic saving, because no user
+ *   ID is set and the host cannot send this computer's user name (Cursor,
+ *   Codex, Antigravity, a name that does not fit into a header): how to
+ *   get one memory. Once.
+ * - Claude Code, first session after an update from a version whose tools
+ *   used another memory: which one both use now. Once.
+ *
+ * Marks what it returns (or what a new install never needs) in
+ * `state.notices`; the caller writes the state.
+ */
+export function sessionNotice({ state, platform, keySource, refused = false, user, updated = false, env = process.env, now = Date.now() }) {
+  if (!NOTICE_PLATFORMS.has(platform)) return ''
+  const notices = state.notices
+  const claude = platform === 'claude'
+  if (claude && !canConfigure(env)) return ''
+  const restart = claude ? 'start a new session' : `restart ${{ codex: 'Codex', antigravity: 'Antigravity' }[platform] || 'the editor'}`
+
+  if (keySource === 'none' || refused) {
+    const seen = asObject(notices.key)
+    const count = Number(seen.count) || 0
+    if (count >= KEY_NOTICE_MAX || now - (Number(seen.at) || 0) < DAY_MS) return ''
+    notices.key = { at: now, count: count + 1 }
+    const enter = claude && keySource !== 'env' ? `run ${configureCommand(env)}` : 'set the environment variable MEMORYSYNC_API_KEY'
+    return refused
+      ? `MemorySync did not accept the API key, so automatic memory is off. Check it at https://app.memorysync.io, ${enter} and ${restart}.`
+      : `MemorySync needs an API key for automatic memory. Create one at https://app.memorysync.io, ${enter} and ${restart}.`
+  }
+  delete notices.key
+
+  if (user.source !== 'computer') return ''
+  const mark = `one-memory:${platform}`
+  if (notices[mark]) return ''
+  notices[mark] = { at: now }
+  if (claude && headerSafe(user.userId)) {
+    if (!updated) return ''
+    return (
+      `MemorySync's tools now use the same memory as automatic saving: "${user.userId}", this computer's user name. ` +
+      `Facts you saved with the tools before are in your account's own memory. To use that one for everything, ` +
+      `run ${configureCommand(env)} and enter your MemorySync sign-in e-mail as the user ID.`
+    )
+  }
+  // Antigravity's tools sign in with the browser; the others send a user name.
+  const signIn = platform === 'antigravity'
+  const enter = claude
+    ? `run ${configureCommand(env)} and enter your MemorySync sign-in e-mail as the user ID`
+    : `set the environment variable MEMORYSYNC_USER_ID to ${!signIn && headerSafe(user.userId) ? `${user.userId}, or to ` : ''}your MemorySync sign-in e-mail, and ${restart}`
+  return (
+    `MemorySync saves automatically for "${user.userId}", this computer's user name, but its tools use the memory of ${signIn ? 'the account you sign in with' : "the API key's owner"}. ` +
+    `For one memory, ${enter}.`
+  )
+}
+
 // ── recall ────────────────────────────────────────────────────────────
 
 const BACKGROUND_DATA_GUARD =
@@ -651,8 +937,9 @@ const BACKGROUND_DATA_GUARD =
  * A prompt-ready context block: hierarchical recall first, plain
  * semantic query as the fallback — the production recall contract every
  * MemorySync adapter follows, so memories the typed recall pipeline
- * misses stay reachable. "" when nothing matches or anything fails
- * upstream.
+ * misses stay reachable. "" when nothing matches or the service cannot
+ * answer; throws when the API key itself is refused (HTTP 401), so that a
+ * session start can say so instead of looking like an empty memory.
  */
 export async function recallContext({ key, base, tenant, userId, prompt, k = 8, timeoutMs = 5000 }) {
   const recall = await request('POST', '/v1/memory/recall', {
@@ -670,6 +957,7 @@ export async function recallContext({ key, base, tenant, userId, prompt, k = 8, 
     timeoutMs,
     body: { tenant_id: tenant, user_id: userId, prompt, k },
   })
+  if (query.status === 401) throw httpError('recall', query.status, query.data) // the key itself was refused
   if (query.status !== 200 || !query.data || !Array.isArray(query.data.memories)) return ''
   const lines = []
   for (const item of query.data.memories) {

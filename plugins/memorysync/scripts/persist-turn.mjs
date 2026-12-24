@@ -30,7 +30,7 @@ main(async () => {
     base: baseUrl(),
     userId: resolveUserId(),
     text,
-    project: resolveProject(payload.cwd || process.cwd()),
+    project: payload.project || resolveProject(payload.cwd || process.cwd()),
     agentSession: payload.claudeSessionId || null,
   })
 })

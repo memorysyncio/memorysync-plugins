@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * UserPromptSubmit hook: two jobs, one process.
+ * Prompt hook (`UserPromptSubmit`; Antigravity: `PreInvocation`, of
+ * which only the call with a new prompt counts, see lib.newPrompt): two
+ * jobs, one process.
  *
  * 1. Recall memories relevant to THIS prompt and inject them alongside
  *    it (synchronous — injection requires the hook's stdout — but hard
@@ -21,30 +23,34 @@ import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
 
 import {
+  alreadyInjected,
   apiKey,
   baseUrl,
   captureTurn,
   eventCwd,
   main,
   networkDisabled,
+  newPrompt,
   readStdin,
   recallContext,
   renderContext,
   resolveProject,
   resolveTenantId,
   resolveUserId,
+  respondContext,
 } from './lib.mjs'
 
 const MIN_RECALL_PROMPT_CHARS = 24
 
-main(async () => {
-  if (networkDisabled()) return
+/** The recalled block for this prompt, or ''. */
+async function onPrompt() {
+  if (networkDisabled()) return ''
   const key = apiKey()
-  if (!key) return
+  if (!key) return ''
 
   const event = await readStdin()
-  const prompt = String(event.prompt || '').trim()
-  if (!prompt) return
+  const prompt = newPrompt(event)
+  if (!prompt) return ''
 
   const cwd = eventCwd(event)
   const project = resolveProject(cwd)
@@ -55,7 +61,7 @@ main(async () => {
   // pays zero latency. In cloud/Cowork sessions ($CLAUDE_CODE_REMOTE):
   // inline with a short cap — a sandbox may reap detached children when
   // the hook exits, and a quietly lost turn is worse than ~1s of latency.
-  const payload = { role: 'human', text: prompt, cwd, claudeSessionId: event.session_id || null }
+  const payload = { role: 'human', text: prompt, cwd, project, claudeSessionId: event.session_id || event.conversationId || null }
   let persistInline = Boolean(process.env.CLAUDE_CODE_REMOTE)
   if (!persistInline) {
     try {
@@ -77,20 +83,15 @@ main(async () => {
   }
 
   // 1. Synchronous recall for injection.
-  if ((process.env.MEMORYSYNC_PROMPT_RECALL || '').toLowerCase() === 'off') return
-  if (prompt.length < MIN_RECALL_PROMPT_CHARS) return
+  if ((process.env.MEMORYSYNC_PROMPT_RECALL || '').toLowerCase() === 'off') return ''
+  if (prompt.length < MIN_RECALL_PROMPT_CHARS) return ''
 
   const tenant = await resolveTenantId({ key, base })
   const context = await recallContext({ key, base, tenant, userId, prompt, k: 6, timeoutMs: 5000 })
   const block = renderContext(context, project)
-  if (!block) return
+  return block && !alreadyInjected(event, block) ? block : ''
+}
 
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'UserPromptSubmit',
-        additionalContext: block,
-      },
-    }),
-  )
+main(async () => {
+  respondContext({ event: 'UserPromptSubmit', context: await onPrompt().catch(() => '') })
 })

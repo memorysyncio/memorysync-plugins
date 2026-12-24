@@ -2,8 +2,8 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "building-with-memorysync",
   "displayName": "MemorySync Docs",
-  "version": "1.2.1",
-  "description": "Build and configure applications that use MemorySync. Bundles the building-with-memorysync skill (scope projects and end users, ingest, retrieve, evaluate) and the zero-auth MemorySync documentation MCP server the skill treats as ground truth.",
+  "version": "1.2.2",
+  "description": "Build apps on MemorySync. Your assistant knows how to scope projects and users, save, retrieve and evaluate, and it reads the current MemorySync documentation while it writes the code. No account needed to start.",
   "author": {
     "name": "MemorySync",
     "url": "https://memorysync.io"
@@ -12,5 +12,12 @@
   "repository": "https://github.com/memorysyncio/memorysync-plugins",
   "license": "MIT",
   "icon": "assets/logo.png",
+  "documentationUrl": "https://docs.memorysync.io/guides/agent-built-integrations",
+  "supportUrl": "https://docs.memorysync.io/debugging/support",
+  "privacyPolicyUrl": "https://memorysync.io/legal/privacy",
+  "termsOfServiceUrl": "https://memorysync.io/legal/terms",
+  "network": {
+    "hosts": ["docs.memorysync.io"]
+  },
   "keywords": ["memorysync", "agent-memory", "integration", "mcp", "skill"]
 }

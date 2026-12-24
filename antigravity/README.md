@@ -1,73 +1,56 @@
 # MemorySync for Google Antigravity
 
-Automatic long-term memory for [Antigravity](https://antigravity.google)
-agents — AGY, the AGY IDE, and the AGY CLI — backed by
-[MemorySync](https://memorysync.io). Lifecycle hooks inject relevant
-memories at session start and per prompt and capture the durable facts in
-your prompts; the full MemorySync MCP tool set, four skills, and an
-always-on recall rule come along. Hooks are dependency-free **Node**
-scripts and run natively on Windows, macOS and Linux.
+[Antigravity](https://antigravity.google) that remembers you. The plugin recalls what matters when a conversation starts and with each prompt, and it saves the lasting facts from your prompts. It works in the Antigravity App, the IDE and the CLI, and brings the [MemorySync](https://memorysync.io) tools, four skills and a recall rule with it. The hooks are plain Node scripts without dependencies and run on Windows, macOS and Linux.
 
 ## Install
 
-```bash
-# 0. Get an API key at https://app.memorysync.io, then:
-#    macOS/Linux:  export MEMORYSYNC_API_KEY=ms_...
-#    Windows:      setx MEMORYSYNC_API_KEY ms_...
+1. Copy the plugin. You need Git and Node.js 18 or later. On Windows, use PowerShell.
 
-# 1. Install the plugin bundle (global — all workspaces):
-npx degit memorysyncio/memorysync-plugins/antigravity ~/.gemini/config/plugins/memorysync
+   ```bash
+   npx degit memorysyncio/memorysync-plugins/antigravity "$HOME/.gemini/config/plugins/memorysync"
+   ```
 
-# 2. Restart Antigravity.
-```
+2. Create an API key at https://app.memorysync.io and set two environment variables. The user ID is the e-mail you sign in to MemorySync with.
 
-Workspace-scoped instead: install to `<workspace>/.agents/plugins/memorysync`.
-Requires Node.js ≥ 18 on PATH for the hook scripts.
+   ```bash
+   # macOS and Linux, in your shell profile:
+   export MEMORYSYNC_API_KEY=ms_...
+   export MEMORYSYNC_USER_ID=you@example.com
 
-**MCP only (no hooks), any surface:** Settings → Customizations →
-Installed MCP Servers → Add MCP → View raw config, and add:
+   # Windows:
+   setx MEMORYSYNC_API_KEY ms_...
+   setx MEMORYSYNC_USER_ID you@example.com
+   ```
 
-```json
-{
-  "mcpServers": {
-    "memorysync": {
-      "serverUrl": "https://mcp.memorysync.io/mcp",
-      "headers": { "X-API-Key": "${MEMORYSYNC_API_KEY}" }
-    }
-  }
-}
-```
+3. Restart Antigravity. The first time the agent uses a MemorySync tool, sign in with the browser.
 
-Note Antigravity's field name: **`serverUrl`**, not `url`. Drop the
-`headers` block to use OAuth instead — Antigravity's dynamic client
-registration handles the browser sign-in automatically.
+For one project only, copy the plugin to `.agents/plugins/memorysync` in that project.
+
+**Update:** run the command from step 1 again with `npx degit --force …`, then restart Antigravity.
+
+**Tools only, without automatic memory:** run `agy mcp add memorysync https://mcp.memorysync.io/mcp`. In the App, open Plugins > Installed > MCP Servers > Add MCP Server (+) > Custom and enter `https://mcp.memorysync.io/mcp`. Then sign in with the browser; no key needed.
 
 ## What runs when
 
 | Moment | What happens |
 | --- | --- |
-| Session start | Recalls your profile and project context, injected as additional context. |
-| Every prompt | Recalls memories relevant to the prompt (prompts of 24+ characters); sends your message for fact extraction in a detached process (zero added latency) — only the durable facts in it are stored. |
-| Reply finishes (Stop) | Nothing is sent — assistant replies are not stored. |
-| Any failure — no key, network down, monthly quota exhausted | Silent skip, exit 0. Memory can never break an Antigravity session. |
+| A conversation starts | Your profile and this project's context are added to it. |
+| You send a prompt | Memories that fit a prompt of 24 characters or more are added. The prompt goes to MemorySync in the background, which keeps only the lasting facts in it. |
+| A turn ends | Prompts that couldn't be sent earlier are sent now. The agent's replies are not stored. |
+| There is no API key yet | The agent tells you how to add one. The tools work without it, after the browser sign-in. |
+| No network, or the monthly limit is reached | The hook ends without an error and Antigravity goes on. |
 
-Facts captured here carry the `antigravity::` session key (plus the
-project), which tells them apart from facts captured in Claude Code,
-Cursor, Codex, OpenCode and Devin; the memories themselves are shared
-everywhere. A retried or redelivered hook is recognised server-side, so
-a prompt's facts are extracted once.
+Facts are tagged with the project, taken from the git remote. `MEMORYSYNC_PROJECT` sets another name, and `MEMORYSYNC_PROMPT_RECALL=off` keeps recall to the start of a conversation.
 
-## Uninstall (the part everyone misses)
+## One memory
 
-Removing the plugin folder or the MCP entry is **not** enough for AGY and
-the AGY IDE — they cache MCP servers. Also delete the cache directories:
+The hooks save for `MEMORYSYNC_USER_ID`, and the tools use the account you sign in with. With your sign-in e-mail as the user ID, both are the same memory. Claude Code, Cursor, Codex and the other apps you connect the same way share it.
 
-```
-~/.gemini/antigravity/mcp/memorysync/
-~/.gemini/antigravity-ide/mcp/memorysync/
-~/.gemini/antigravity-cli/mcp/memorysync/
-```
+## Remove it
 
-## Docs
+Run `agy plugin uninstall memorysync`, or delete the folder `~/.gemini/config/plugins/memorysync`. Antigravity also keeps descriptions of the tools in `~/.gemini/antigravity/mcp/` (CLI: `~/.gemini/antigravity-cli/mcp/`). You can delete the folders there with `memorysync` in their name.
 
-Full guide: [docs.memorysync.io/guides/antigravity](https://docs.memorysync.io/guides/antigravity)
+## Links
+
+- [Guide](https://docs.memorysync.io/guides/antigravity)
+- [Privacy policy](https://memorysync.io/legal/privacy)

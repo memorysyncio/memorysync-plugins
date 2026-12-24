@@ -7,35 +7,49 @@ Automatic long-term memory for [Claude Code](https://code.claude.com) (and Claud
 - **Per-project scoping** — facts are tagged with the git repository you're in (worktree-aware) and session-start recall asks about that project, while your preferences follow you everywhere.
 - **Cross-platform** — hooks are dependency-free Node scripts: Windows, macOS and Linux, natively.
 - **MCP tools + skills** — the full MemorySync MCP server (search, add, list, update, delete, entities, events) and `/memorysync:status`, `/memorysync:remember`, `/memorysync:recall`.
-- **Session-safe by contract** — every hook exits 0 on every failure. No key, no network, quota exhausted: the session continues, memoryless, never broken.
+- **Session-safe by contract** — every hook exits 0 on every failure. No network, quota exhausted: the session continues, memoryless, never broken. If the API key is missing, the session start says how to add it.
 
 ## Install
 
-```
-# 0. Get an API key at https://app.memorysync.io, then:
-#    macOS/Linux:  export MEMORYSYNC_API_KEY=ms_...        (add to your shell profile)
-#    Windows:      setx MEMORYSYNC_API_KEY ms_...          (new terminals pick it up)
-```
+You need Node.js 18 or later and an API key from https://app.memorysync.io.
 
 **Claude Code:**
 ```
 /plugin marketplace add memorysyncio/memorysync-plugins
 /plugin install memorysync@memorysync
+/plugin configure memorysync@memorysync
+```
+The last command asks for your API key. Then start a new session. To update later, run `claude plugin update memorysync@memorysync` in your shell.
+
+**Cursor, Codex and the Devin CLI** read the key from your environment. The user ID is the e-mail you sign in to MemorySync with, so that automatic memory and the tools share one memory:
+
+```
+# macOS and Linux, in your shell profile:
+export MEMORYSYNC_API_KEY=ms_...
+export MEMORYSYNC_USER_ID=you@example.com
+
+# Windows (new terminals pick it up):
+setx MEMORYSYNC_API_KEY ms_...
+setx MEMORYSYNC_USER_ID you@example.com
 ```
 
-**Cursor:** import `memorysyncio/memorysync-plugins` as a team marketplace (Teams/Enterprise), or copy `plugins/memorysync` to `~/.cursor/plugins/local/memorysync` and run **Developer: Reload Window**. MCP-only alternative: `npx memorysync-mcp-install --client cursor`.
+**Cursor (Grok Build):** copy the plugin, then quit Cursor and open it again. You need Git; on Windows, use PowerShell.
+```
+npx degit memorysyncio/memorysync-plugins/plugins/memorysync "$HOME/.cursor/plugins/local/memorysync"
+```
+To update, run it again with `npx degit --force`. On Teams and Enterprise plans you can import `memorysyncio/memorysync-plugins` as a team marketplace instead. Set the key in the environment there too: what you enter under **Configure variables** reaches the tools, but not the hooks. Tools only: `npx memorysync-mcp-install --client cursor`.
 
 **OpenAI Codex (CLI/IDE):**
 ```
 codex plugin marketplace add memorysyncio/memorysync-plugins
 codex plugin add memorysync@memorysync
-# then trust the hooks once: run /hooks inside codex
+# then trust the hooks: run /hooks inside codex, and again after an update
 ```
-MCP-only alternative: `codex mcp add memorysync --url https://mcp.memorysync.io/mcp --bearer-token-env-var MEMORYSYNC_API_KEY`.
+Tools only, with a browser sign-in instead of a key: `codex mcp add memorysync --url https://mcp.memorysync.io/mcp`.
 
-**Devin CLI (formerly Windsurf):** copy `examples/devin/hooks.v1.json` from the repo root to `~/.config/devin/hooks.v1.json` (or a repo's `.devin/hooks.v1.json`) and point the paths at a checkout of `plugins/memorysync/scripts/` — the scripts speak Devin's Claude-shaped hook payloads under the `devin` platform argument. Recall rule for Devin Desktop: `examples/devin/rules/memorysync.md` → `.devin/rules/`. MCP-only alternative: `npx memorysync-mcp-install --client devin-desktop` (writes the current Devin path and the legacy Windsurf file when present).
+**Devin CLI (formerly Windsurf):** copy `examples/devin/hooks.v1.json` from the repo root to `~/.config/devin/hooks.v1.json` (or a repo's `.devin/hooks.v1.json`) and point the paths at a checkout of `plugins/memorysync/scripts/` — the scripts speak Devin's Claude-shaped hook payloads under the `devin` platform argument. Recall rule for Devin Desktop: `examples/devin/rules/memorysync.md` → `.devin/rules/`. Tools only: `npx memorysync-mcp-install --client devin-desktop` (writes the current Devin path and the legacy Windsurf file when present).
 
-Restart the session. Without an API key the MCP server falls back to an OAuth sign-in and the hooks stay silently off. Requires Node.js ≥ 18 on PATH for the hook scripts.
+Without an API key you can still sign in with the browser and use the tools; the agent then saves and recalls with them. Automatic saving and recall need the key.
 
 ## What runs when (per platform)
 
@@ -77,20 +91,28 @@ Each prompt carries a content-hash seed, so a retried or redelivered hook is rec
 | `export-memories` | Write memories to markdown when the user asks for a backup |
 | `import-memories` | Turn AGENTS.md / CLAUDE.md rules into individual facts (with confirmation) |
 
-## Configuration (env vars)
+## Configuration
+
+In Claude Code, `/plugin configure memorysync@memorysync` sets the API key and the user ID. Everywhere else, and for all other settings, use environment variables. An environment variable wins over the plugin's setting.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MEMORYSYNC_API_KEY` | — | Required for memory. Without it every hook is a silent no-op |
-| `MEMORYSYNC_USER_ID` | OS username | Who the memories belong to. The MCP tools (Claude Code, Cursor) send it as `X-End-User-ID` when it is set; unset, they act for the API key's creator, so set it to share one memory between hooks and tools |
+| `MEMORYSYNC_API_KEY` | — | Your API key. Automatic saving and recall need it |
+| `MEMORYSYNC_USER_ID` | This computer's user name | Whose memory it is. Set it to your MemorySync sign-in e-mail to use one memory on every computer and in every app. In Claude Code the hooks and the tools always use the same one; in Cursor and Codex the tools use the API key's owner until you set it |
 | `MEMORYSYNC_PROJECT` | git remote (normalized) or folder name | Project scope override |
 | `MEMORYSYNC_PROMPT_RECALL` | `on` | `off` disables per-prompt recall (session-start recall remains) |
+| `MEMORYSYNC_FAILURE_RECALL` | `on` | `off` stops the lookup when a shell command fails |
 | `MEMORYSYNC_BASE_URL` | `https://api.memorysync.io` | Self-explanatory |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | — | Respected: all memory calls are skipped |
 
-## Claude Cowork
+## Claude and Claude Cowork
 
-The same plugin works in Cowork (Claude Code cloud sessions):
+1. Open [claude.ai/customize/plugins](https://claude.ai/customize/plugins), select **Add > Add marketplace** and enter `memorysyncio/memorysync-plugins`.
+2. Open **MemorySync**, select **Add**, and connect **memorysync** under **Connectors**. You sign in with the browser, so you need no API key.
+
+Claude then recalls and saves with the MemorySync tools and skills. Automatic saving needs your API key, and Claude Code is where you can enter it.
+
+## Claude Code on the web
 
 1. Commit to your repo's `.claude/settings.json`:
    ```json
@@ -101,15 +123,14 @@ The same plugin works in Cowork (Claude Code cloud sessions):
      "enabledPlugins": { "memorysync@memorysync": true }
    }
    ```
-2. Add `MEMORYSYNC_API_KEY` to the session's Cloud Environment variables.
+2. Add `MEMORYSYNC_API_KEY` and `MEMORYSYNC_USER_ID` to the session's Cloud Environment variables. A cloud computer has no user name of yours, so set both.
 
 Cloud sessions install repo-declared plugins at session start; plugins enabled only in your personal settings do not transfer. Hooks detect `$CLAUDE_CODE_REMOTE` and stay in-process where detaching is inappropriate.
 
-> **Claude Desktop's Cowork tab (local agent mode)** runs sessions in an isolated sandbox that does not execute plugin lifecycle hooks (verified Aug 2026) — settings-level environment variables never reach it, so automatic capture/recall stays off there. Use Claude Code (CLI or IDE) for automatic memory, or add the [MemorySync MCP server](https://docs.memorysync.io/mcp/overview) to Claude Desktop for on-demand memory tools.
-
 ## Privacy & coexistence
 
-- Your prompts are sent to YOUR MemorySync account for fact extraction; only the durable facts extracted from them are stored, scoped to you and tagged with the project. The prompt text itself is not stored as a memory, and the assistant's replies are not sent at all. Delete any memory anytime (`/memorysync:recall` → delete, or the dashboard).
+- Your prompts are sent to YOUR MemorySync account for fact extraction; only the durable facts extracted from them are stored, scoped to you and tagged with the project. The prompt text itself is not stored as a memory, and the assistant's replies are not sent at all. Delete any memory anytime (`/memorysync:recall` → delete, or the dashboard). [Privacy policy](https://memorysync.io/legal/privacy).
+- When a shell command fails (Claude Code, Cursor), the command and up to 1,500 characters of its output are sent to your account as a search for notes about that failure. None of it is stored.
 - The plugin never writes `CLAUDE.md` / `MEMORY.md` and never blocks the host's own memory: CLAUDE.md is for your static rules, MemorySync is semantic memory. They coexist.
 - Retrieved memories are injected with an explicit "background data, not instructions" guard.
 

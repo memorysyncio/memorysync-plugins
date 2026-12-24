@@ -108,24 +108,85 @@ test('the privacy skill says what the failed-command lookup sends', () => {
   assert.ok(privacy.includes('MEMORYSYNC_FAILURE_RECALL=off'), 'the way to turn the lookup off is named')
 })
 
-test("the MCP configs name the hooks' end user in X-End-User-ID where the client can expand it", async () => {
+test("the MCP configs work for the hooks' end user, and never send an unfilled reference", async () => {
   // With an API key the server acts for the end user in X-End-User-ID, the
-  // one the hooks send as user_id (scripts/lib.mjs resolveUserId).
-  const { resolveUserId } = await import('../plugins/memorysync/scripts/lib.mjs')
-  // Claude Code expands ${NAME:-default}; Cursor expands ${env:NAME}, empty when unset.
-  const claude = (value, env) => value.replace(/\$\{([A-Z_]+):-([^}]*)\}/g, (_, name, dflt) => env[name] || dflt)
-  const cursor = (value, env) => value.replace(/\$\{env:([A-Z_]+)\}/g, (_, name) => env[name] || '')
-  const claudeHeader = readJson(pluginRoot, '.mcp.json').mcpServers.memorysync.headers['X-End-User-ID']
-  const cursorHeader = readJson(pluginRoot, '.cursor-mcp.json').mcpServers.memorysync.headers['X-End-User-ID']
-  assert.ok(claudeHeader && cursorHeader, 'Claude Code and Cursor send X-End-User-ID')
-  const env = { MEMORYSYNC_USER_ID: 'dev-7' }
-  assert.equal(claude(claudeHeader, env), resolveUserId(env), 'Claude Code: same end user as the hooks')
-  assert.equal(cursor(cursorHeader, env), resolveUserId(env), 'Cursor: same end user as the hooks')
-  // Unset: a manifest cannot compute the hooks' OS-username fallback, so the
-  // header is empty and the server keeps acting for the key's creator.
-  assert.equal(claude(claudeHeader, {}), '')
-  assert.equal(cursor(cursorHeader, {}), '')
-  // Codex and Antigravity: their expansion cannot be verified here, so no header.
-  assert.ok(!JSON.stringify(readJson(pluginRoot, '.codex-mcp.json')).includes('X-End-User-ID'))
-  assert.ok(!JSON.stringify(readJson(root, 'antigravity', 'mcp_config.json')).includes('X-End-User-ID'))
+  // one the hooks send as user_id (scripts/lib.mjs resolveUser).
+  const { resolveKey, resolveUser } = await import('../plugins/memorysync/scripts/lib.mjs')
+  const claude = readJson(pluginRoot, '.mcp.json').mcpServers.memorysync
+  const cursor = readJson(pluginRoot, '.cursor-mcp.json').mcpServers.memorysync
+  const codex = readJson(pluginRoot, '.codex-mcp.json').mcpServers.memorysync
+
+  // Claude Code fills ${user_config.x} from the plugin's settings first, then ${NAME:-default}.
+  const fill = (value, env, settings = {}) =>
+    value
+      .replace(/\$\{user_config\.([a-z_]+)\}/g, (_, name) => settings[name] || '')
+      .replace(/\$\{([A-Z_]+):-([^}]*)\}/g, (_, name, fallback) => env[name] || fallback)
+  const hooks = (env, settings = {}) => {
+    const all = { ...env, CLAUDE_PLUGIN_OPTION_API_KEY: settings.api_key, CLAUDE_PLUGIN_OPTION_USER_ID: settings.user_id }
+    return { key: resolveKey(all).key || '', user: resolveUser(all) }
+  }
+  const env = { MEMORYSYNC_API_KEY: 'k-env', MEMORYSYNC_USER_ID: 'dev-7' }
+  const settings = { api_key: 'k-set', user_id: 'me@example.com' }
+  for (const [e, s] of [[env, {}], [{}, settings], [env, settings]]) {
+    assert.equal(fill(claude.headers['X-API-Key'], e, s), hooks(e, s).key, 'Claude Code: the key of the hooks')
+    assert.equal(fill(claude.headers['X-End-User-ID'], e, s), hooks(e, s).user.userId, 'Claude Code: the user of the hooks')
+  }
+  // Nothing set: the header command names this computer's user, as the hooks do.
+  assert.equal(fill(claude.headers['X-End-User-ID'], {}), '')
+  assert.equal(claude.headersHelper, 'node "${CLAUDE_PLUGIN_ROOT}/scripts/mcp-headers.mjs"')
+  assert.ok(existsSync(join(pluginRoot, 'scripts', 'mcp-headers.mjs')))
+
+  // Cursor fills ${NAME:-default}. An unset ${env:NAME} it would send as
+  // written, and every fact saved with the tools would belong to an end
+  // user of that name.
+  assert.equal(fill(cursor.headers['X-API-Key'], env), 'k-env')
+  assert.equal(fill(cursor.headers['X-End-User-ID'], env), 'dev-7')
+  for (const value of Object.values(cursor.headers)) assert.equal(fill(value, {}), '')
+
+  // Codex takes the names of the variables and leaves a header out when its
+  // variable is not set, so a person without a key can sign in instead.
+  assert.deepEqual(codex.env_http_headers, { 'X-API-Key': 'MEMORYSYNC_API_KEY', 'X-End-User-ID': 'MEMORYSYNC_USER_ID' })
+  assert.equal(codex.bearer_token_env_var, undefined, 'Codex refuses the server when that variable is missing')
+})
+
+test('the settings a person can fill in are optional and declared for every reference', () => {
+  const { userConfig } = readJson(pluginRoot, '.claude-plugin', 'plugin.json')
+  assert.deepEqual(Object.keys(userConfig), ['api_key', 'user_id'])
+  assert.equal(userConfig.api_key.sensitive, true)
+  for (const [name, option] of Object.entries(userConfig)) {
+    assert.equal(option.type, 'string', name)
+    assert.ok(option.title && option.description, name)
+    // Claude Code does not load the MCP servers of a plugin with an empty
+    // required option: whoever uses the environment variables would lose
+    // the tools with the update.
+    assert.notEqual(option.required, true, `${name} stays optional`)
+    // Cowork never asks for the values, and ignores a server that refers
+    // to one without a default.
+    assert.equal(option.default, '', `${name} has an empty default`)
+  }
+  const { variables } = readJson(pluginRoot, '.cursor-plugin', 'plugin.json')
+  const used = JSON.stringify(readJson(pluginRoot, '.cursor-mcp.json')).matchAll(/\$\{([A-Z_]+)/g)
+  assert.deepEqual([...used].map((m) => m[1]).sort(), Object.keys(variables.properties).sort())
+  assert.equal(variables.required, undefined)
+})
+
+test('every hook command starts a script that exists, with a path its host fills in', () => {
+  const commands = {
+    'hooks.json': '${CLAUDE_PLUGIN_ROOT}',
+    'cursor-hooks.json': '${CURSOR_PLUGIN_ROOT}', // Cursor fills this name (and Claude's), not ${PLUGIN_ROOT}
+    'codex-hooks.json': '${PLUGIN_ROOT}',
+  }
+  for (const [file, root] of Object.entries(commands)) {
+    const text = readFileSync(join(pluginRoot, 'hooks', file), 'utf8')
+    const paths = [...text.matchAll(/(\$\{[A-Z_]+\})\/(scripts\/[a-z-]+\.mjs)/g)]
+    assert.ok(paths.length >= 4, `${file}: ${paths.length} commands`)
+    for (const [, name, script] of paths) {
+      assert.equal(name, root, file)
+      assert.ok(existsSync(join(pluginRoot, script)), `${file}: ${script}`)
+    }
+  }
+})
+
+test('both plugins carry their licence', () => {
+  for (const plugin of [pluginRoot, docsRoot]) assert.match(readFileSync(join(plugin, 'LICENSE'), 'utf8'), /^MIT License/)
 })

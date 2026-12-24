@@ -4,45 +4,45 @@
   "hooks": {
     "sessionStart": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/session-start.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/session-start.mjs\" cursor",
         "timeout": 15
       }
     ],
     "beforeSubmitPrompt": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/cursor-prompt.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/cursor-prompt.mjs\" cursor",
         "timeout": 10
       }
     ],
     "postToolUse": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/tool-failure.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/tool-failure.mjs\" cursor",
         "matcher": "Shell",
         "timeout": 8
       }
     ],
     "postToolUseFailure": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/tool-failure.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/tool-failure.mjs\" cursor",
         "matcher": "Shell",
         "timeout": 8
       }
     ],
     "preCompact": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/flush.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/flush.mjs\" cursor",
         "timeout": 10
       }
     ],
     "stop": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/flush.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/flush.mjs\" cursor",
         "timeout": 10
       }
     ],
     "sessionEnd": [
       {
-        "command": "node \"${PLUGIN_ROOT}/scripts/flush.mjs\" cursor",
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/scripts/flush.mjs\" cursor",
         "timeout": 15
       }
     ]

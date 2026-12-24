@@ -1,10 +1,7 @@
 {
   "mcpServers": {
     "memorysync": {
-      "serverUrl": "https://mcp.memorysync.io/mcp",
-      "headers": {
-        "X-API-Key": "${MEMORYSYNC_API_KEY}"
-      }
+      "serverUrl": "https://mcp.memorysync.io/mcp"
     },
     "memorysync-docs": {
       "serverUrl": "https://docs.memorysync.io/mcp"

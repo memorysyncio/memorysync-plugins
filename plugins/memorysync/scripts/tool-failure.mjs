@@ -23,7 +23,6 @@
  */
 
 import {
-  PLATFORM,
   apiKey,
   baseUrl,
   describeFailure,
@@ -34,7 +33,7 @@ import {
   readStdin,
   resolveProject,
   resolveUserId,
-  respond,
+  respondContext,
 } from './lib.mjs'
 
 async function lookup() {
@@ -57,10 +56,5 @@ async function lookup() {
 }
 
 main(async () => {
-  const block = await lookup().catch(() => '')
-  if (PLATFORM === 'cursor') {
-    respond(block ? { additional_context: block } : {})
-  } else if (block) {
-    respond({ hookSpecificOutput: { hookEventName: 'PostToolUseFailure', additionalContext: block } })
-  }
+  respondContext({ event: 'PostToolUseFailure', context: await lookup().catch(() => '') })
 })

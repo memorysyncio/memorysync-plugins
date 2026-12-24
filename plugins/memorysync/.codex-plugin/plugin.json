@@ -1,7 +1,7 @@
 {
   "name": "memorysync",
-  "version": "1.6.0",
-  "description": "Persistent memory for Codex: hooks capture the durable facts in your prompts and inject recalled context per prompt, with the MemorySync MCP server for search, save, list, update and delete.",
+  "version": "1.7.0",
+  "description": "Codex remembers your projects, decisions and preferences from one session to the next. The facts in your prompts are saved as you work, and what matters comes back when a session starts and with each prompt.",
   "author": { "name": "MemorySync", "url": "https://memorysync.io" },
   "homepage": "https://memorysync.io",
   "repository": "https://github.com/memorysyncio/memorysync-plugins",
@@ -12,14 +12,14 @@
   "mcpServers": "./.codex-mcp.json",
   "interface": {
     "displayName": "MemorySync",
-    "shortDescription": "Automatic long-term memory for AI coding sessions",
-    "longDescription": "MemorySync gives Codex durable memory: lifecycle hooks send every prompt for fact extraction the moment you submit it, storing only the durable facts in it (Codex's replies are not stored), retry prompts the network refused when the turn ends, and inject relevant memories at session start and per prompt — scoped to you and your repository, session-safe by contract (memory being down can never break a session). Includes the full MemorySync MCP tool set and memory skills.",
+    "shortDescription": "Memory that lasts across your coding sessions",
+    "longDescription": "Codex starts every session knowing your projects, decisions and preferences. The lasting facts in each prompt are saved the moment you send it; Codex's replies are not. What matters comes back when a session starts and with each prompt, for you and for the repository you are in. If MemorySync can't be reached, Codex simply carries on. Tools and skills to search, save, correct and delete memories are included.",
     "developerName": "MemorySync",
     "category": "Productivity",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://memorysync.io",
-    "privacyPolicyURL": "https://memorysync.io/privacy",
-    "termsOfServiceURL": "https://memorysync.io/terms",
+    "privacyPolicyURL": "https://memorysync.io/legal/privacy",
+    "termsOfServiceURL": "https://memorysync.io/legal/terms",
     "defaultPrompt": [
       "What do you remember about this project?",
       "Remember that I prefer small, focused pull requests",

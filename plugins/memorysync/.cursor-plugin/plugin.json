@@ -1,8 +1,8 @@
 {
   "name": "memorysync",
   "displayName": "MemorySync",
-  "version": "1.6.0",
-  "description": "Automatic long-term memory for Cursor: recall at session start, the durable facts in your prompts captured as you type, past fixes surfaced when a shell command fails, plus the MemorySync MCP server and memory skills — per-project scoped, session-safe.",
+  "version": "1.7.0",
+  "description": "Your agent remembers your projects, decisions and preferences from one session to the next. The facts in your prompts are saved as you type, what matters comes back when a session starts, and an earlier fix appears when a command fails. The MemorySync tools and skills are included.",
   "author": { "name": "MemorySync", "url": "https://memorysync.io" },
   "publisher": "MemorySync",
   "homepage": "https://docs.memorysync.io/guides/cursor",
@@ -13,5 +13,20 @@
   "skills": "./skills/",
   "rules": "./rules/",
   "hooks": "./hooks/cursor-hooks.json",
-  "mcpServers": "./.cursor-mcp.json"
+  "mcpServers": "./.cursor-mcp.json",
+  "variables": {
+    "type": "object",
+    "properties": {
+      "MEMORYSYNC_API_KEY": {
+        "type": "string",
+        "title": "API key",
+        "description": "Create one at https://app.memorysync.io. The memory tools use this value; automatic saving and recall read the environment variable with the same name."
+      },
+      "MEMORYSYNC_USER_ID": {
+        "type": "string",
+        "title": "User ID",
+        "description": "Whose memory the tools use, for example your MemorySync sign-in e-mail. It is personal: in a team, leave it empty here and let each person set the environment variable with the same name."
+      }
+    }
+  }
 }

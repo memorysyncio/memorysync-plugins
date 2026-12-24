@@ -2,7 +2,10 @@
   "mcpServers": {
     "memorysync": {
       "url": "https://mcp.memorysync.io/mcp",
-      "bearer_token_env_var": "MEMORYSYNC_API_KEY"
+      "env_http_headers": {
+        "X-API-Key": "MEMORYSYNC_API_KEY",
+        "X-End-User-ID": "MEMORYSYNC_USER_ID"
+      }
     },
     "memorysync-docs": {
       "url": "https://docs.memorysync.io/mcp"

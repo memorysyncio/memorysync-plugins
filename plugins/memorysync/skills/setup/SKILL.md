@@ -6,13 +6,14 @@ description: Get MemorySync working in this agent — API key, MCP authenticatio
 # Setup
 
 1. Call the `status` skill's MCP check: `whoami`. If it fails or `authenticated` is false, there is no usable key on this connection.
-2. The user creates a key at https://app.memorysync.io (never ask them to paste an existing key into chat). They set `MEMORYSYNC_API_KEY` in the environment the agent actually inherits:
-   - Cursor: Plugins → MemorySync → Configure, or a user/environment variable the MCP header `${env:MEMORYSYNC_API_KEY}` can see.
-   - Claude Code: `export MEMORYSYNC_API_KEY=ms_...` in the shell profile.
-   - Codex: the same env var, or `--bearer-token-env-var MEMORYSYNC_API_KEY` on the MCP add command.
-3. Optional overrides, used by the hooks in `scripts/lib.mjs`: `MEMORYSYNC_USER_ID` (defaults to the OS username), `MEMORYSYNC_PROJECT` (defaults to the git origin, then the folder name), `MEMORYSYNC_BASE_URL` (defaults to https://api.memorysync.io).
-4. Restart the agent session after setting the key. Hooks stay silently off without it; they never break the session.
-5. If tools exist but writes fail, `whoami` — `can_write` / `can_delete` reflect the key's scopes. A read-only key cannot `add_memory`.
+2. The user creates a key at https://app.memorysync.io. Never ask them to paste a key into the chat. Where the key goes:
+   - Claude Code: they run `/plugin configure memorysync@memorysync` and enter it there. The environment variable `MEMORYSYNC_API_KEY` works too, and wins when both are set.
+   - Cursor, Codex, Antigravity, Devin CLI: the environment variable `MEMORYSYNC_API_KEY` (`export` in the shell profile, `setx` on Windows). The hooks read it there. What someone enters under Cursor's "Configure variables" reaches the tools, not the hooks.
+3. One memory everywhere: they set the user ID to their MemorySync sign-in e-mail, in the same place as the key (`MEMORYSYNC_USER_ID` in the environment). Without it the hooks save under this computer's user name, and outside Claude Code the tools use a different memory. Whoever already has memories under the computer's name sets the user ID to that name instead.
+4. Tools only, without a key: sign in with the browser. Claude Code: `/mcp`. Codex: `codex mcp login memorysync`. Cursor and Antigravity offer the sign-in next to the server. Automatic saving and recall need the key.
+5. Start a new session afterwards. Codex also asks to trust the plugin's hooks: run `/hooks` once after installing, and again after an update.
+6. Optional: `MEMORYSYNC_PROJECT` (otherwise the git remote, then the folder name) and `MEMORYSYNC_BASE_URL` (otherwise https://api.memorysync.io).
+7. If tools exist but writes fail, call `whoami`: `can_write` and `can_delete` show what the key may do. A read-only key cannot `add_memory`.
 
 ## Rules
 

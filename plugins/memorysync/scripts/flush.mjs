@@ -11,9 +11,9 @@
  * With nothing waiting it makes no request at all — assistant replies
  * are never sent, so a stop with an empty spool is a no-op.
  *
- * Output: `{}` under the cursor platform (Cursor reads JSON; this hook
- * never sets `followup_message` or `user_message`), nothing elsewhere.
- * Exit 0 on every path.
+ * Output: `{}` on Cursor and Antigravity, which read JSON (this hook
+ * never sets `followup_message`, `user_message` or `decision`), nothing
+ * elsewhere. Exit 0 on every path.
  */
 
 import { PLATFORM, apiKey, baseUrl, flushSpool, main, networkDisabled, pruneLocalState, readStdin, respond } from './lib.mjs'
@@ -30,9 +30,9 @@ function budgetFor(eventName) {
 }
 
 main(async () => {
-  if (PLATFORM === 'cursor') respond({})
+  if (PLATFORM === 'cursor' || PLATFORM === 'antigravity') respond({})
   const event = await readStdin()
-  const eventName = String(event.hook_event_name || '').toLowerCase()
+  const eventName = String(event.hook_event_name || event.hookEventName || '').toLowerCase()
   if (eventName === 'sessionend') pruneLocalState()
 
   if (networkDisabled()) return

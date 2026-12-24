@@ -10,8 +10,8 @@
     {
       "name": "memorysync",
       "source": "./plugins/memorysync",
-      "description": "Automatic long-term memory for Claude Code and Claude Cowork: cross-platform lifecycle hooks capture the durable facts in your prompts, recall relevant context per project and surface past fixes when a shell command fails, plus the MemorySync MCP server and memory skills.",
-      "version": "1.6.0",
+      "description": "Claude remembers your projects, decisions and preferences from one session to the next. In Claude Code the facts in your prompts are saved as you work, and what matters comes back by itself, even an earlier fix when a command fails. In Cowork, Claude saves and recalls with the memory tools.",
+      "version": "1.7.0",
       "author": {
         "name": "MemorySync"
       },
@@ -22,8 +22,8 @@
     {
       "name": "building-with-memorysync",
       "source": "./building-with-memorysync",
-      "description": "Build applications that use MemorySync: a decision-layer skill for scoping projects and end users, ingesting, retrieving, and evaluating — paired with the zero-auth MemorySync documentation MCP server as ground truth.",
-      "version": "1.2.1",
+      "description": "Build apps on MemorySync. Your assistant knows how to scope projects and users, save, retrieve and evaluate, and it reads the current MemorySync documentation while it writes the code. No account needed to start.",
+      "version": "1.2.2",
       "author": {
         "name": "MemorySync"
       },

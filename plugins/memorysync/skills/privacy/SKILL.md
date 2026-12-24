@@ -16,12 +16,12 @@ Keep secrets out:
 - Do not put API keys, tokens or passwords in prompts you care about. If one was typed, use `forget` to delete the extracted fact and rotate the secret.
 - Never `add_memory` a secret.
 
-Opt a project off automatic capture (hooks still load, they just no-op):
+Keep a project out of automatic saving:
 
-- Unset `MEMORYSYNC_API_KEY` in that environment, or
-- Set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (Claude Code's "stay off the network" flag; the hooks honour it on every platform).
+- Claude Code: set `"memorysync@memorysync": false` under `enabledPlugins` in the project's `.claude/settings.local.json`. That switches the whole plugin off there.
+- Any agent: start it for that project without `MEMORYSYNC_API_KEY`, or with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (Claude Code's "stay off the network" switch, which these hooks respect in every agent).
 
-Erase: `forget` for one fact or one source; `delete_all_memories` only with the user's explicit confirm phrase. Dashboard: https://app.memorysync.io.
+Erase: `forget` for one fact or one source; `delete_all_memories` only with the user's explicit confirm phrase. Dashboard: https://app.memorysync.io. Privacy policy: https://memorysync.io/legal/privacy.
 
 ## Rules
 
