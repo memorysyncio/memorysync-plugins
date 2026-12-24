@@ -28,20 +28,15 @@ MemorySync's memory engine runs as a managed service. This repository holds the 
 
 ## Install
 
-Get an API key at [app.memorysync.io](https://app.memorysync.io) and export it. On Windows, use `setx MEMORYSYNC_API_KEY ms_...` and open a new terminal.
-
-```bash
-export MEMORYSYNC_API_KEY=ms_...
-```
-
-Then, in Claude Code:
+Get an API key at [app.memorysync.io](https://app.memorysync.io). Then, in Claude Code:
 
 ```
 /plugin marketplace add memorysyncio/memorysync-plugins
 /plugin install memorysync@memorysync
+/plugin configure memorysync@memorysync
 ```
 
-Restart the session and run `/memorysync:status`. The hooks need Node.js 18 or newer on your `PATH`.
+The last command asks for your API key. Start a new session and run `/memorysync:status`. The hooks need Node.js 18 or newer on your `PATH`.
 
 ## Try it
 
@@ -55,22 +50,33 @@ Claude answers pnpm. The hooks recalled the fact for this project and put it in 
 
 - **Automatic capture.** Each prompt goes to fact extraction the moment you send it, and only the durable facts are stored. Assistant replies are never sent.
 - **Recall in context.** Relevant memories are injected at session start and with each prompt of 24 characters or more. Claude Code and Codex re-inject them after context compaction. On Cursor, recall runs at session start and through an always-on rule. Nothing is written to `CLAUDE.md` or `MEMORY.md`.
+- **One memory everywhere.** The hooks and the memory tools use the same user ID. Make it your MemorySync sign-in e-mail, and Claude Code, Cursor, Codex and your other apps share one memory.
 - **Scoped per project.** Facts are tagged with the git repository you are in, worktrees included. Your preferences follow you across projects and agents.
 - **Past fixes on failure.** When a shell command fails in Claude Code or Cursor, notes about that error from earlier sessions show up next to it.
-- **Never breaks a session.** The hooks are dependency-free Node scripts for Windows, macOS and Linux, and they exit 0 on every failure. No key, no network or no quota means a turn without memory, not a broken turn.
+- **Never breaks a session.** The hooks are dependency-free Node scripts for Windows, macOS and Linux, and they exit 0 on every failure. No network or no quota means a turn without memory, not a broken turn. If the key is missing, the session start tells you how to add it.
 - **MCP tools and 20 skills.** The MemorySync MCP server and the docs MCP server come bundled, with skills such as `/memorysync:recall`, `/memorysync:remember` and `/memorysync:status`.
 
 ## Other agents
 
-### Cursor
+Cursor, Codex, the Devin CLI and Antigravity read the key from your environment. The user ID is the e-mail you sign in to MemorySync with.
 
 ```bash
-git clone https://github.com/memorysyncio/memorysync-plugins
-mkdir -p ~/.cursor/plugins/local
-cp -r memorysync-plugins/plugins/memorysync ~/.cursor/plugins/local/memorysync
+# macOS and Linux, in your shell profile
+export MEMORYSYNC_API_KEY=ms_...
+export MEMORYSYNC_USER_ID=you@example.com
+
+# Windows (new terminals pick it up)
+setx MEMORYSYNC_API_KEY ms_...
+setx MEMORYSYNC_USER_ID you@example.com
 ```
 
-Run **Developer: Reload Window**. On Cursor Teams or Enterprise you can import this repository as a team marketplace instead. [Cursor guide](https://docs.memorysync.io/guides/cursor)
+### Cursor (Grok Build)
+
+```bash
+npx degit memorysyncio/memorysync-plugins/plugins/memorysync "$HOME/.cursor/plugins/local/memorysync"
+```
+
+Quit Cursor and open it again. You need Git, and on Windows run the command in PowerShell. On Cursor Teams or Enterprise you can import this repository as a team marketplace instead. [Cursor guide](https://docs.memorysync.io/guides/cursor)
 
 ### OpenAI Codex
 
@@ -79,7 +85,7 @@ codex plugin marketplace add memorysyncio/memorysync-plugins
 codex plugin add memorysync@memorysync
 ```
 
-Run `/hooks` inside Codex once and approve the `memorysync` entries. [Codex guide](https://docs.memorysync.io/guides/codex)
+Run `/hooks` inside Codex and approve the `memorysync` entries, and again after an update. [Codex guide](https://docs.memorysync.io/guides/codex)
 
 ### Devin CLI
 
@@ -88,14 +94,18 @@ Copy [`examples/devin/hooks.v1.json`](examples/devin/hooks.v1.json) to `~/.confi
 ### Google Antigravity
 
 ```bash
-npx degit memorysyncio/memorysync-plugins/antigravity ~/.gemini/config/plugins/memorysync
+npx degit memorysyncio/memorysync-plugins/antigravity "$HOME/.gemini/config/plugins/memorysync"
 ```
 
-Restart Antigravity. See [`antigravity/README.md`](antigravity/README.md) for the MCP-only setup. [Antigravity guide](https://docs.memorysync.io/guides/antigravity)
+Restart Antigravity, and sign in with the browser when the agent first uses a MemorySync tool. See [`antigravity/README.md`](antigravity/README.md) for the tools-only setup. [Antigravity guide](https://docs.memorysync.io/guides/antigravity)
 
-### Claude Cowork
+### Claude and Claude Cowork
 
-Commit [`examples/cowork-settings.json`](examples/cowork-settings.json) to your repository as `.claude/settings.json`, then add `MEMORYSYNC_API_KEY` to the session's Cloud Environment variables. Cloud sessions install repo-declared plugins at session start.
+Open [claude.ai/customize/plugins](https://claude.ai/customize/plugins), select **Add > Add marketplace** and enter `memorysyncio/memorysync-plugins`. Then open **MemorySync**, select **Add** and connect **memorysync** under **Connectors**. You sign in with the browser, so you need no API key.
+
+### Claude Code on the web
+
+Commit [`examples/cowork-settings.json`](examples/cowork-settings.json) to your repository as `.claude/settings.json`, then add `MEMORYSYNC_API_KEY` and `MEMORYSYNC_USER_ID` to the session's Cloud Environment variables. Cloud sessions install the plugins that a repository declares.
 
 ### OpenCode, OpenClaw and Hermes Agent
 
@@ -103,10 +113,12 @@ These install from npm: `opencode-memorysync` ([guide](https://docs.memorysync.i
 
 ## Configuration
 
+In Claude Code, `/plugin configure memorysync@memorysync` sets the API key and the user ID. For all other settings, and in the other agents, use environment variables. They win over the plugin's own settings.
+
 | Variable | Default | Description |
 | --- | --- | --- |
-| `MEMORYSYNC_API_KEY` | none | Required. Without it the hooks do nothing and the MCP server asks you to sign in with OAuth. |
-| `MEMORYSYNC_USER_ID` | OS username | The end user your memories belong to. Claude Code and Cursor also send it to the MCP tools, so setting it gives hooks and tools one shared memory. |
+| `MEMORYSYNC_API_KEY` | none | Automatic saving and recall need it. Without it you can still sign in with the browser and use the tools. |
+| `MEMORYSYNC_USER_ID` | OS username | Whose memory it is. Your MemorySync sign-in e-mail gives you one memory on every computer and in every app. In Cursor and Codex the tools use the API key's owner until you set it. |
 | `MEMORYSYNC_PROJECT` | git remote, else folder name | Overrides the project scope. |
 | `MEMORYSYNC_PROMPT_RECALL` | `on` | `off` stops per-prompt recall. Session-start recall stays on. |
 | `MEMORYSYNC_FAILURE_RECALL` | `on` | `off` stops the lookup on failed shell commands. |
